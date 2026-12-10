@@ -2,7 +2,9 @@
 
 A mobile-friendly web app (installable PWA, works offline) that turns a distance and a goal time into pacing plans.
 
-**Race pacing** (pacing profiles described in sports-science research): even pace, negative split, fast start (positive split), U-shaped, J-shaped, reverse J, controlled start, sit and kick, mid-race surge, and a three-block plan (e.g. 10-10-10 marathon).
+**Race pacing profiles** (shapes described in pacing research and coaching): even pace, negative split (sudden or gradual change-over), fast start / positive split (choose where the fade starts and how steep it gets), U-shaped (parabolic), J-shaped, reverse J, all-out start, realistic late fade, variable pace (wave), descending blocks (e.g. each 5 km faster), three-block plan (e.g. 10-10-10), hold back / settle / race, bank then hold, and long kick (wind-up).
+
+**Race tactics and run-walk**: controlled start, fast getaway, sit and kick, mid-race surge, repeated surges (with recoveries), late breakaway, track race by laps (fast first lap, kick over the last laps), run-walk by distance, run-walk by time (e.g. run 4 min / walk 1 min), and walk the aid stations.
 
 **Marathon-pace templates** (set your target marathon pace; those parts keep exactly that pace and the easy parts adjust so distance and goal time still match): marathon-pace block (one or several blocks), marathon-pace finish, marathon pace to faster, and marathon-pace repeats (choose the number of blocks; block length fills the run so there are no leftover slivers). A warning appears if the goal can't fit, e.g. it would need the easy parts faster than marathon pace.
 
@@ -10,7 +12,9 @@ A mobile-friendly web app (installable PWA, works offline) that turns a distance
 
 All zones are set from your marathon pace. Edit the offsets (steady, float, sub-threshold, threshold, half-marathon, 10K, 5K) under *Pace zones* in the marathon-pace box. Easy parts share one pace that is solved so distance and goal time still match. Time-based steps (e.g. 90 s) last exactly that long. Hill steps carry an incline on the treadmill, which goes into the QZ XML. If a structure is longer than the run, it is scaled down and a note says so.
 
-**Workouts**: alternating pyramids (any number of pyramids, optionally flipping direction each time), progression run, fast-finish long run, tempo run, alternating, fartlek, pyramid, stair steps, interval style, ladder intervals, steady with surges, tempo sandwich, and run-walk (Galloway-style walk breaks at a set walking pace).
+**Workouts**: progression run (smooth or in steps), fast-finish long run, steady run + strides (number of strides, stride time and pace, recovery time and pace, recovery after the last stride, easy running after), tempo run (optionally speeding up), intervals (reps by distance or time, recoveries by distance or time, auto number of reps, where spare distance goes), ladder intervals (rung step, up and down, several ladders, shorter rungs faster), alternating, fartlek, steady with surges (by distance or time), tempo sandwich, alternating pyramids, pyramid and stair steps.
+
+**Adjust this strategy**: every strategy has its own sliders. Anything that places or sizes part of the run (warm-up, cool-down, where a change happens, how long a block is) is set in km by default, and a switch on each card changes it to % of the run. Switching keeps the plan exactly as it is. A km setting stays put when you change the run distance; a % setting scales with it. Pace swings show their size in s/km next to the %.
 
 **Setup**
 - Goal as finish time, average pace or average speed. Switching between them keeps the same goal.

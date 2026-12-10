@@ -2,70 +2,171 @@
 (function (root) {
   'use strict';
 
-  /* group: 'race' = race pacing profiles (from pacing research), 'workout' = common training-run formats */
+  /* group: 'race' = race pacing profiles (from pacing research), 'tactic' = race tactics and run-walk,
+     'workout' = common training-run formats, 'marathon' = marathon-pace templates. */
   const MP_IDS = ['mplong', 'mpfinish', 'mpbuild', 'mpintervals'];
   const STRATEGIES = [
-    { id: 'even', group: 'race', name: 'Even pace', blurb: 'One steady pace from start to finish. Recent 5,000 m and 10,000 m world records were run close to this.' },
-    { id: 'negative', group: 'race', name: 'Negative split', blurb: 'Run the second part faster than the first. Start controlled, finish strong.' },
-    { id: 'positive', group: 'race', name: 'Fast start', blurb: 'Bank time early, then hold on as the pace fades gradually (positive split).' },
-    { id: 'ushape', group: 'race', name: 'U-shaped', blurb: 'Faster first and last stretches, steadier middle. The shape of many earlier distance world records.' },
+    { id: 'even', group: 'race', name: 'Even pace', blurb: 'One steady pace from start to finish. Recent 5,000 m and 10,000 m world records were run close to this, and it is the usual advice for most runners.' },
+    { id: 'negative', group: 'race', name: 'Negative split', blurb: 'Run the second part faster than the first. Start controlled, finish strong. Set where the change happens and whether it is sudden or gradual.' },
+    { id: 'positive', group: 'race', name: 'Fast start (positive split)', blurb: 'Bank time early, then fade. Choose where the fade begins and whether it is even or steeper late, as in many ultras.' },
+    { id: 'ushape', group: 'race', name: 'U-shaped (parabolic)', blurb: 'Faster first and last stretches, steadier middle. The shape of many distance world records (Tucker et al., 2006).' },
     { id: 'jshape', group: 'race', name: 'J-shaped', blurb: 'Start quicker than the middle, settle, then an end spurt that is the fastest part of the race.' },
     { id: 'revj', group: 'race', name: 'Reverse J', blurb: 'Fastest at the start, settle in the middle, then a smaller end spurt.' },
-    { id: 'controlled', group: 'race', name: 'Controlled start', blurb: 'Hold back for the opening stretch while the field settles, then lock into an even pace.' },
-    { id: 'sitkick', group: 'race', name: 'Sit and kick', blurb: 'Even pace, saving energy for a hard, short sprint to the line.' },
-    { id: 'midsurge', group: 'race', name: 'Mid-race surge', blurb: 'Even running with a sustained tactical surge in the middle to break away, then settle.' },
+    { id: 'allout', group: 'race', name: 'All-out start', blurb: 'Go hard from the gun and let the pace settle as fatigue builds. Best suited to short races (Abbiss & Laursen, 2008).' },
+    { id: 'fade', group: 'race', name: 'Realistic late fade', blurb: 'Steady running, then a slowdown that grows towards the finish. Matches how most recreational marathons actually unfold, with the drop after about 30 km.' },
+    { id: 'vwave', group: 'race', name: 'Variable pace (wave)', blurb: 'Pace rises and falls in smooth waves of a set length, as in variable-pacing studies or a rolling course run by effort.' },
+    { id: 'desc', group: 'race', name: 'Descending blocks', blurb: 'Each block (for example each 5 km) a little faster than the one before. A stepped negative split.' },
     { id: 'blocks3', group: 'race', name: 'Three-block plan', blurb: 'Easy, goal pace, then hard, like the 10-10-10 marathon plan (10 mi easy, 10 mi steady, 10K strong).' },
-    { id: 'progressive', group: 'workout', name: 'Progression run', blurb: 'Pace drops a little every split, from an easy start to a hard finish.' },
+    { id: 'mcmillan3', group: 'race', name: 'Hold back, settle, race', blurb: 'Hold back over the opening kilometres, settle at goal pace through the middle, then race the final stretch. A common coaching plan for the half and full marathon.' },
+    { id: 'bank', group: 'race', name: 'Bank then hold', blurb: 'Run the first part faster than goal pace to bank time, ease into a steady pace, then hold it to the line.' },
+    { id: 'longkick', group: 'race', name: 'Long kick (wind-up)', blurb: 'Even pace, then wind the speed up steadily over the last few kilometres instead of a short sprint.' },
+    { id: 'controlled', group: 'tactic', name: 'Controlled start', blurb: 'Hold back for the opening stretch while the field settles, then lock into an even pace.' },
+    { id: 'getaway', group: 'tactic', name: 'Fast getaway', blurb: 'A quick first few hundred metres to get clear of a crowded start or into position, then settle to even pace.' },
+    { id: 'sitkick', group: 'tactic', name: 'Sit and kick', blurb: 'Even pace, saving energy for a hard, short sprint to the line.' },
+    { id: 'midsurge', group: 'tactic', name: 'Mid-race surge', blurb: 'Even running with a sustained tactical surge in the middle to break away, then settle.' },
+    { id: 'multisurge', group: 'tactic', name: 'Repeated surges', blurb: 'Several hard surges spread through the race to test rivals, each followed by a short recovery before settling back.' },
+    { id: 'breakaway', group: 'tactic', name: 'Late breakaway', blurb: 'Sit in at an even pace, surge hard at the chosen point to break contact, then hold the faster pace to the finish.' },
+    { id: 'track', group: 'tactic', name: 'Track race (laps)', blurb: 'Quick first lap for position, even laps through the middle, and a kick over the final lap or two.' },
+    { id: 'runwalk', group: 'tactic', name: 'Run-walk (by distance)', blurb: 'Planned walk breaks at fixed distances (Galloway method). Running pace adjusts so the total still hits the goal.' },
+    { id: 'runwalkT', group: 'tactic', name: 'Run-walk (by time)', blurb: 'Galloway-style ratio such as run 4 min, walk 1 min, repeated. Running pace adjusts so the total still hits the goal.' },
+    { id: 'aidwalk', group: 'tactic', name: 'Walk the aid stations', blurb: 'Run steadily and walk briefly through each drink station (often every 5 km in a marathon) to drink properly.' },
+    { id: 'progressive', group: 'workout', name: 'Progression run', blurb: 'Pace drops from an easy start to a hard finish, smoothly or in steps.' },
     { id: 'fastfinish', group: 'workout', name: 'Fast-finish long run', blurb: 'Steady running, then the last part at a quicker pace. A staple of marathon long runs.' },
+    { id: 'strides', group: 'workout', name: 'Steady run + strides', blurb: 'Constant-pace run finished with short, fast strides and easy recoveries. Set stride time and pace, and recovery time and pace.' },
     { id: 'tempo', group: 'workout', name: 'Tempo run', blurb: 'Easy warm-up, a sustained comfortably hard block, easy cool-down.' },
-    { id: 'alternating', group: 'workout', name: 'Alternating', blurb: 'Easy and quick stretches take turns. Breaks up the monotony.' },
+    { id: 'interval', group: 'workout', name: 'Intervals', blurb: 'Warm-up, hard reps (by distance or time) with recoveries, cool-down.' },
+    { id: 'ladder', group: 'workout', name: 'Ladder intervals', blurb: 'Reps that get longer, then shorter again (e.g. 400-800-1200-800-400 m), with recoveries between.' },
+    { id: 'alternating', group: 'workout', name: 'Alternating', blurb: 'Fast and easy stretches of set lengths take turns.' },
     { id: 'fartlek', group: 'workout', name: 'Fartlek', blurb: 'Speed play: surges of varied length and effort with easier running between. Change the pattern to reshuffle.' },
+    { id: 'surges', group: 'workout', name: 'Steady with surges', blurb: 'Steady running with a short surge at regular distances. Practises changing gear.' },
+    { id: 'sandwich', group: 'workout', name: 'Tempo sandwich', blurb: 'Two tempo blocks split by an easy recovery stretch, with a warm-up and cool-down.' },
     { id: 'pyramids', group: 'workout', name: 'Alternating pyramids', blurb: 'Several pyramids back to back. Each one builds to a fast peak and eases off; alternate flips every other pyramid so it dips slow in the middle.' },
     { id: 'pyramid', group: 'workout', name: 'Pyramid', blurb: 'Ease in, peak, ease out. The fastest splits sit around the peak point.' },
     { id: 'stairs', group: 'workout', name: 'Stair steps', blurb: 'Hold a pace for a block, then step faster. Each block is quicker than the last.' },
-    { id: 'mplong', group: 'marathon', mp: true, name: 'Marathon-pace block', blurb: 'Easy running with one block at your marathon pace. The easy parts adjust so the total still matches your goal.' },
+    { id: 'mplong', group: 'marathon', mp: true, name: 'Marathon-pace block', blurb: 'Easy running with one or more blocks at your marathon pace. The easy parts adjust so the total still matches your goal.' },
     { id: 'mpfinish', group: 'marathon', mp: true, name: 'Marathon-pace finish', blurb: 'Easy start, then the last stretch at marathon pace. A classic long-run finish.' },
     { id: 'mpbuild', group: 'marathon', mp: true, name: 'Marathon pace to faster', blurb: 'Easy, then a marathon-pace block, then a faster finish. Practises moving up a gear on tired legs.' },
-    { id: 'mpintervals', group: 'marathon', mp: true, name: 'Marathon-pace repeats', blurb: 'Warm-up, repeated marathon-pace blocks with easy recoveries, then a cool-down.' },
-    { id: 'interval', group: 'workout', name: 'Interval style', blurb: 'Easy warm-up, hard blocks with easy recoveries, easy cool-down.' },
-    { id: 'ladder', group: 'workout', name: 'Ladder intervals', blurb: 'Hard reps get longer, then shorter (1-2-3-2-1 splits), with easy recoveries between.' },
-    { id: 'surges', group: 'workout', name: 'Steady with surges', blurb: 'Steady running with a short surge at regular intervals. Practises changing gear.' },
-    { id: 'sandwich', group: 'workout', name: 'Tempo sandwich', blurb: 'Two tempo blocks split by an easy recovery stretch, with a warm-up and cool-down.' },
-    { id: 'runwalk', group: 'workout', name: 'Run-walk', blurb: 'Planned walk breaks at fixed distances (Galloway method). Running pace adjusts so the total still hits the goal.' }
+    { id: 'mpintervals', group: 'marathon', mp: true, name: 'Marathon-pace repeats', blurb: 'Warm-up, repeated marathon-pace blocks with easy recoveries, then a cool-down.' }
   ];
 
-  /* Per-strategy settings. v = pace swing in ± percent around the plan's base pace. */
+  /* Per-strategy settings. v = pace swing in percent. Position and length settings are either
+     native % of the run ('pct') or native km ('km'); the other unit is offered and converted. */
   const PARAM_DEFAULTS = {
     even: {},
-    negative: { v: 2, at: 50 },
-    progressive: { v: 2 },
-    positive: { v: 2 },
-    alternating: { v: 2, len: 1 },
-    pyramid: { v: 2, peak: 50, count: 1, alt: 0 },
-    stairs: { v: 2, steps: 4 },
-    interval: { v: 4, hard: 2, easy: 1, wu: 1, cd: 1 },
-    ushape: { v: 2 },
+    negative: { v: 2, at: 50, ramp: 0 },
+    positive: { v: 2, from: 0, curve: 0 },
+    ushape: { v: 2, low: 50, endv: 100 },
     jshape: { v: 2, low: 50 },
     revj: { v: 2, low: 60 },
-    fastfinish: { v: 3, last: 25 },
-    tempo: { v: 5, wu: 20, cd: 15 },
-    fartlek: { v: 3, seed: 1 },
-    runwalk: { every: 1.6, ws: 60, wp: 540 },   // walk 60 s every 1.6 km at 9:00 /km
+    allout: { v: 8, tau: 12 },
+    fade: { v: 6, from: 70, curve: 2 },
+    vwave: { v: 2, wl: 2 },
+    desc: { v: 4, blk: 5 },
+    blocks3: { v: 3, a: 38, b: 38 },
+    mcmillan3: { v: 2, hold: 10, race: 10 },
+    bank: { v: 3, len: 30, ramp: 2 },
+    longkick: { v: 5, last: 3 },
     controlled: { v: 3, first: 15 },
+    getaway: { v: 6, len: 0.4 },
     sitkick: { v: 6, last: 8 },
     midsurge: { v: 3, at: 50, len: 15 },
-    blocks3: { v: 3, a: 38, b: 38 },
-    ladder: { v: 4, peak: 3, easy: 1, wu: 1, cd: 1 },
-    surges: { v: 5, every: 4, len: 1 },
-    sandwich: { v: 5, wu: 15, mid: 15, cd: 10 },
+    multisurge: { v: 5, n: 3, len: 0.4, start: 20, end: 85, rec: 0.4, rv: 2 },
+    breakaway: { v: 3, at: 75, surge: 0.5, sv: 4 },
+    track: { lap: 0.4, fv: 3, kv: 6, klen: 1 },
+    runwalk: { every: 1.6, ws: 60, wp: 540, first: 0, noLast: 0 },
+    aidwalk: { every: 5, ws: 20, wp: 600, first: 0, noLast: 2 },
+    runwalkT: { run: 4, walk: 1, wp: 540, first: 0 },
+    progressive: { v: 2, from: 0, steps: 0 },
+    fastfinish: { v: 3, last: 25 },
+    strides: { n: 6, sec: 20, sp: 240, rec: 60, rp: 480, last: 1, cd: 0 },
+    tempo: { v: 6, wu: 2, cd: 1.5, prog: 0 },
+    interval: { v: 8, wu: 1.5, n: 5, rep: 1, repSec: 0, rec: 0.4, recSec: 0, rv: 0, cd: 1, extra: 1 },
+    ladder: { v: 8, wu: 1.5, step: 0.4, rungs: 3, down: 1, rec: 0.4, sets: 1, sh: 0, cd: 1.5, extra: 1 },
+    alternating: { v: 2, on: 1, off: 1, wu: 0, cd: 0 },
+    fartlek: { v: 4, on: 0.5, off: 1, wu: 1.5, cd: 1, seed: 1 },
+    surges: { v: 6, start: 2, every: 2, len: 0.2, lenSec: 0, end: 1 },
+    sandwich: { v: 6, wu: 1.5, a: 2.5, mid: 1.5, b: 2.5, cd: 1, extra: 2 },
+    pyramid: { v: 2, peak: 50, count: 1, alt: 0 },
     pyramids: { v: 3, peak: 50, count: 3, alt: 1 },
+    stairs: { v: 2, steps: 4 },
     mplong: { start: 25, len: 50, n: 1, rest: 1 },
     mpfinish: { len: 40 },
     mpbuild: { easy: 30, mpl: 40, v: 4 },
     mpintervals: { v: 0, n: 3, blkLen: 0, rest: 1, wu: 3, cd: 2 }
   };
+  /* Adjust-panel definitions: [key, label, min, max, step, format, position kind ('pct' | 'km'), text for 0]. */
+  const UI_DEFS = {
+    negative: [['v', 'Pace swing', 0.5, 8, 0.5, 'sw'], ['at', 'Speed up at', 20, 80, 1, 'pct', 'pct'], ['ramp', 'Change over', 0, 5, 0.1, 'km', 0, 'sudden']],
+    positive: [['v', 'Start to finish swing', 0.5, 8, 0.5, 'sw'], ['from', 'Fade starts at', 0, 80, 1, 'pct', 'pct', 'the start'], ['curve', 'Fade shape', 0, 2, 1, 'curve']],
+    ushape: [['v', 'Pace swing', 0.5, 8, 0.5, 'sw'], ['low', 'Slowest point at', 20, 80, 1, 'pct', 'pct'], ['endv', 'Finish speed-up vs start', 0, 200, 10, 'pctv']],
+    jshape: [['v', 'Pace swing', 0.5, 8, 0.5, 'sw'], ['low', 'Slowest point at', 20, 80, 1, 'pct', 'pct']],
+    revj: [['v', 'Pace swing', 0.5, 8, 0.5, 'sw'], ['low', 'Slowest point at', 20, 80, 1, 'pct', 'pct']],
+    allout: [['v', 'Start faster by', 2, 20, 0.5, 'pctv'], ['tau', 'Settles over about', 2, 50, 1, 'pct', 'pct']],
+    fade: [['v', 'Slower by the finish', 1, 20, 0.5, 'pctv'], ['from', 'Slowdown starts at', 30, 95, 1, 'pct', 'pct'], ['curve', 'How late it bites', 1, 3, 0.5, 'x']],
+    vwave: [['v', 'Pace swing', 0.5, 6, 0.5, 'sw'], ['wl', 'Wave length', 0.4, 10, 0.1, 'km']],
+    desc: [['v', 'First to last block', 1, 10, 0.5, 'pctv'], ['blk', 'Block length', 0.5, 10, 0.5, 'km', 'km']],
+    blocks3: [['v', 'Pace swing', 0.5, 8, 0.5, 'sw'], ['a', 'First (easy) block', 10, 60, 1, 'pct', 'pct'], ['b', 'Middle (goal) block', 10, 60, 1, 'pct', 'pct']],
+    mcmillan3: [['v', 'Pace swing', 0.5, 6, 0.5, 'sw'], ['hold', 'Hold back for', 1, 20, 0.5, 'km', 'km'], ['race', 'Race the last', 1, 20, 0.5, 'km', 'km']],
+    bank: [['v', 'Bank faster by', 1, 8, 0.5, 'pctv'], ['len', 'Banking stretch', 5, 60, 1, 'pct', 'pct'], ['ramp', 'Ease into steady over', 0, 5, 0.1, 'km', 0, 'sudden']],
+    longkick: [['v', 'Faster by the line', 1, 15, 0.5, 'pctv'], ['last', 'Wind up over the last', 0.4, 10, 0.1, 'km', 'km']],
+    controlled: [['v', 'Start slower by', 0.5, 8, 0.5, 'pctv'], ['first', 'Hold back for', 2, 50, 1, 'pct', 'pct']],
+    getaway: [['v', 'Getaway faster by', 1, 15, 0.5, 'pctv'], ['len', 'Getaway length', 0.1, 3, 0.1, 'km', 'km']],
+    sitkick: [['v', 'Kick faster by', 1, 15, 0.5, 'pctv'], ['last', 'Kick for the last', 1, 30, 1, 'pct', 'pct']],
+    midsurge: [['v', 'Surge faster by', 1, 10, 0.5, 'pctv'], ['at', 'Surge centred at', 10, 90, 1, 'pct', 'pct'], ['len', 'Surge length', 2, 50, 1, 'pct', 'pct']],
+    multisurge: [['v', 'Surge faster by', 2, 15, 0.5, 'pctv'], ['n', 'Surges', 1, 8, 1, 'x'], ['len', 'Surge length', 0.1, 2, 0.1, 'km'],
+      ['rec', 'Recovery after each', 0, 2, 0.1, 'km', 0, 'none'], ['rv', 'Recovery slower by', 0, 6, 0.5, 'pctv'],
+      ['start', 'First surge at', 5, 60, 1, 'pct', 'pct'], ['end', 'Last surge by', 40, 95, 1, 'pct', 'pct']],
+    breakaway: [['v', 'Faster after the break by', 1, 8, 0.5, 'pctv'], ['at', 'Break at', 40, 95, 1, 'pct', 'pct'], ['surge', 'Surge length', 0.1, 2, 0.1, 'km'], ['sv', 'Surge extra speed', 1, 10, 0.5, 'pctv']],
+    track: [['lap', 'Lap length', 0.2, 1, 0.1, 'km'], ['fv', 'First lap faster by', 0, 10, 0.5, 'pctv'], ['kv', 'Kick faster by', 0, 15, 0.5, 'pctv'], ['klen', 'Kick for', 0.5, 3, 0.5, 'laps']],
+    runwalk: [['every', 'Walk every', 0.4, 10, 0.1, 'km'], ['ws', 'Walk for', 10, 300, 5, 's'], ['wp', 'Walking pace', 480, 1200, 10, 'pace'],
+      ['first', 'First walk at', 0, 10, 0.1, 'km', 0, 'same as every'], ['noLast', 'No walks in the last', 0, 10, 0.5, 'km', 0, 'off']],
+    aidwalk: [['every', 'Aid station every', 1, 10, 0.5, 'km'], ['ws', 'Walk for', 5, 120, 5, 's'], ['wp', 'Walking pace', 480, 1200, 10, 'pace'],
+      ['first', 'First station at', 0, 10, 0.5, 'km', 0, 'same as every'], ['noLast', 'No walks in the last', 0, 10, 0.5, 'km', 0, 'off']],
+    runwalkT: [['run', 'Run for', 0.5, 15, 0.5, 'min'], ['walk', 'Walk for', 0.25, 5, 0.25, 'min'], ['wp', 'Walking pace', 480, 1200, 10, 'pace'], ['first', 'First run lasts', 0, 30, 1, 'min', 0, 'same as the rest']],
+    progressive: [['v', 'Start to finish swing', 0.5, 8, 0.5, 'sw'], ['from', 'Build starts at', 0, 80, 1, 'pct', 'pct', 'the start'], ['steps', 'Build in', 0, 10, 1, 'steps']],
+    fastfinish: [['v', 'Finish faster by', 1, 12, 0.5, 'pctv'], ['last', 'Fast for the last', 5, 60, 1, 'pct', 'pct']],
+    strides: [['n', 'Strides', 1, 12, 1, 'x'], ['sec', 'Each stride', 10, 60, 5, 's'], ['sp', 'Stride pace', 150, 420, 5, 'pace'],
+      ['rec', 'Recovery', 15, 180, 5, 's'], ['rp', 'Recovery pace', 240, 1200, 10, 'pace'], ['last', 'Recovery after the last stride', 0, 1, 1, 'onoff'],
+      ['cd', 'Easy running after the strides', 0, 3, 0.1, 'km', 0, 'none']],
+    tempo: [['v', 'Tempo faster than easy by', 2, 15, 0.5, 'pctv'], ['wu', 'Warm-up', 0, 10, 0.1, 'km', 'km'], ['cd', 'Cool-down', 0, 10, 0.1, 'km', 'km'], ['prog', 'Tempo speeds up by', 0, 6, 0.5, 'pctv']],
+    interval: [['v', 'Reps faster than easy by', 2, 25, 0.5, 'pctv'], ['wu', 'Warm-up', 0, 10, 0.1, 'km', 'km'], ['n', 'Reps', 0, 20, 1, 'reps'],
+      ['rep', 'Rep distance', 0.1, 5, 0.1, 'km'], ['repSec', 'Rep by time instead', 0, 900, 15, 's', 0, 'off (use distance)'],
+      ['rec', 'Recovery distance', 0.1, 3, 0.1, 'km'], ['recSec', 'Recovery by time instead', 0, 300, 15, 's', 0, 'off (use distance)'],
+      ['rv', 'Recovery slower than easy by', 0, 30, 1, 'pctv'], ['cd', 'Cool-down', 0, 10, 0.1, 'km', 'km'], ['extra', 'Spare distance goes to', 0, 1, 1, 'extra2']],
+    ladder: [['v', 'Reps faster than easy by', 2, 25, 0.5, 'pctv'], ['wu', 'Warm-up', 0, 10, 0.1, 'km', 'km'], ['step', 'Rung step', 0.1, 2, 0.1, 'km'],
+      ['rungs', 'Rungs up', 2, 8, 1, 'x'], ['down', 'Come back down', 0, 1, 1, 'onoff'], ['sets', 'Ladders', 1, 4, 1, 'x'],
+      ['rec', 'Recovery', 0.1, 2, 0.1, 'km'], ['sh', 'Shorter rungs faster by', 0, 8, 0.5, 'pctv'], ['cd', 'Cool-down', 0, 10, 0.1, 'km', 'km'], ['extra', 'Spare distance goes to', 0, 1, 1, 'extra2']],
+    alternating: [['v', 'Pace swing', 0.5, 8, 0.5, 'sw'], ['on', 'Fast stretch', 0.2, 5, 0.1, 'km'], ['off', 'Easy stretch', 0.2, 5, 0.1, 'km'],
+      ['wu', 'Warm-up', 0, 5, 0.1, 'km', 'km'], ['cd', 'Cool-down', 0, 5, 0.1, 'km', 'km']],
+    fartlek: [['v', 'Surge swing', 1, 10, 0.5, 'sw'], ['on', 'Typical surge', 0.1, 3, 0.1, 'km'], ['off', 'Typical easy gap', 0.2, 5, 0.1, 'km'],
+      ['wu', 'Warm-up', 0, 5, 0.1, 'km', 'km'], ['cd', 'Cool-down', 0, 5, 0.1, 'km', 'km'], ['seed', 'Pattern', 1, 20, 1, 'x']],
+    surges: [['v', 'Surge faster by', 1, 15, 0.5, 'pctv'], ['every', 'Surge every', 0.5, 5, 0.1, 'km'], ['len', 'Surge length', 0.1, 1.5, 0.1, 'km'],
+      ['lenSec', 'Surge by time instead', 0, 120, 5, 's', 0, 'off (use distance)'], ['start', 'First block starts after', 0, 10, 0.1, 'km', 'km'], ['end', 'No surges in the last', 0, 10, 0.1, 'km', 'km']],
+    sandwich: [['v', 'Tempo faster than easy by', 2, 15, 0.5, 'pctv'], ['wu', 'Warm-up', 0, 10, 0.1, 'km', 'km'], ['a', 'First tempo', 0.5, 10, 0.1, 'km'],
+      ['mid', 'Easy between', 0.2, 8, 0.1, 'km'], ['b', 'Second tempo', 0.5, 10, 0.1, 'km'], ['cd', 'Cool-down', 0, 10, 0.1, 'km', 'km'], ['extra', 'Spare distance goes to', 0, 2, 1, 'extra3']],
+    pyramid: [['v', 'Pace swing', 0.5, 8, 0.5, 'sw'], ['peak', 'Fastest at', 20, 80, 5, 'inpct'], ['count', 'Pyramids', 1, 8, 1, 'x'], ['alt', 'Alternate direction', 0, 1, 1, 'onoff']],
+    pyramids: [['v', 'Pace swing', 0.5, 8, 0.5, 'sw'], ['count', 'Pyramids', 1, 8, 1, 'x'], ['peak', 'Fastest at', 20, 80, 5, 'inpct'], ['alt', 'Alternate direction', 0, 1, 1, 'onoff']],
+    stairs: [['v', 'Start to finish swing', 0.5, 8, 0.5, 'sw'], ['steps', 'Steps', 2, 10, 1, 'x']],
+    mplong: [['n', 'Marathon-pace blocks', 1, 8, 1, 'x'], ['start', 'MP stretch starts at', 0, 80, 1, 'pct', 'pct'], ['len', 'MP stretch length', 10, 90, 1, 'pct', 'pct'], ['rest', 'Easy gap between blocks', 0.5, 5, 0.5, 'km']],
+    mpfinish: [['len', 'Marathon pace for the last', 10, 90, 1, 'pct', 'pct']],
+    mpbuild: [['easy', 'Easy start', 5, 60, 1, 'pct', 'pct'], ['mpl', 'Marathon-pace block', 10, 70, 1, 'pct', 'pct'], ['v', 'Faster finish by', 1, 10, 0.5, 'pctvmp']],
+    mpintervals: [['n', 'Marathon-pace blocks', 1, 10, 1, 'x'], ['blkLen', 'Block length', 0, 15, 0.5, 'km', 0, 'auto'], ['rest', 'Easy recovery', 0.5, 5, 0.5, 'km'],
+      ['wu', 'Warm-up', 0, 10, 0.5, 'km', 'km'], ['cd', 'Cool-down', 0, 10, 0.5, 'km', 'km'], ['v', 'Warm-up/cool-down slower by', 0, 10, 0.5, 'pctv']]
+  };
+  /* Saved settings for these strategies use the newer distance-based layout; older saved values are dropped. */
+  const RESHAPED_V5 = ['tempo', 'interval', 'ladder', 'surges', 'sandwich', 'alternating', 'fartlek', 'runwalk'];
   function params(id, sp) {
     return Object.assign({}, PARAM_DEFAULTS[id] || (LR[id] && LR[id].d) || {}, (sp && sp[id]) || {});
+  }
+  /* Apply the chosen unit: a position given in km becomes % of the run (or the reverse) for the engine. */
+  function resolveParams(id, sp, totKm) {
+    const p = params(id, sp), u = p.u === 'pct' ? 'pct' : 'km';
+    (UI_DEFS[id] || []).forEach(function (d) {
+      const k = d[0];
+      if (d[6] === 'pct' && u === 'km' && p[k + 'Km'] != null && totKm > 0) p[k] = Math.max(1, Math.min(99, p[k + 'Km'] / totKm * 100));
+      if (d[6] === 'km' && u === 'pct' && p[k + 'Pct'] != null) p[k] = Math.max(0, p[k + 'Pct'] / 100 * totKm);
+    });
+    return p;
   }
 
   function buildSegments(totalM, splitM) { return segmentsFor('', totalM, splitM, {}); }
@@ -139,39 +240,85 @@
     return { zones: z, notes: notes };
   }
 
-  /* Exact boundaries (as fractions of the run) for settings given as a percentage, so the plan changes
+  /* Exact boundaries (as fractions of the run) for settings given as positions, so the plan changes
      where the setting says, not at the nearest split. */
-  function fracCuts(id, p) {
+  function fracCuts(id, p, totalM) {
+    const tot = totalM / 1000, o = [], f = function (km) { return km / tot; };
+    const spread = function (a, b, n) { for (let i = 0; i <= n; i++) o.push(a + (b - a) * i / n); };
     switch (id) {
-      case 'negative': return [p.at / 100];
-      case 'controlled': return [p.first / 100];
-      case 'sitkick': case 'fastfinish': return [1 - p.last / 100];
-      case 'midsurge': return [p.at / 100 - p.len / 200, p.at / 100 + p.len / 200];
-      case 'blocks3': return [p.a / 100, (p.a + p.b) / 100];
-      case 'tempo': return [p.wu / 100, 1 - p.cd / 100];
-      case 'sandwich': { const wu = p.wu / 100, cd = p.cd / 100, md = p.mid / 100, c = (wu + 1 - cd) / 2; return [wu, 1 - cd, c - md / 2, c + md / 2]; }
-      case 'stairs': { const k = Math.max(2, Math.round(p.steps)), o = []; for (let i = 1; i < k; i++) o.push(i / k); return o; }
-      case 'pyramid': case 'pyramids': { const c = Math.max(1, Math.round(p.count || 1)), o = []; for (let i = 1; i < c; i++) o.push(i / c); return o; }
-      default: return [];
+      case 'negative': {
+        const at = p.at / 100, h = f(p.ramp || 0) / 2;
+        if (h > 0) spread(at - h, at + h, 6); else o.push(at);
+        break;
+      }
+      case 'positive': o.push(p.from / 100); break;
+      case 'fade': o.push(p.from / 100); break;
+      case 'allout': { const t = p.tau / 100; o.push(t / 4, t / 2, t, 2 * t); break; }
+      case 'vwave': { const q = Math.max(0.05, p.wl / 8); for (let k = q; k < tot; k += q) o.push(f(k)); break; }
+      case 'desc': { const b = Math.max(0.1, p.blk); for (let k = b; k < tot; k += b) o.push(f(k)); break; }
+      case 'mcmillan3': { const s = scale3(p.hold, p.race, tot); o.push(f(s[0]), 1 - f(s[1])); break; }
+      case 'bank': { const a = p.len / 100, r = f(p.ramp || 0); if (r > 0) spread(a, a + r, 6); else o.push(a); break; }
+      case 'longkick': spread(1 - f(Math.min(p.last, tot)), 1, 8); break;
+      case 'controlled': o.push(p.first / 100); break;
+      case 'getaway': o.push(f(p.len)); break;
+      case 'sitkick': case 'fastfinish': o.push(1 - p.last / 100); break;
+      case 'midsurge': o.push(p.at / 100 - p.len / 200, p.at / 100 + p.len / 200); break;
+      case 'multisurge': surgeList(p, tot).forEach(function (s) { o.push(f(s[0]), f(s[1]), f(s[2])); }); break;
+      case 'breakaway': o.push(p.at / 100, p.at / 100 + f(p.surge)); break;
+      case 'track': { const L = Math.max(0.1, p.lap); o.push(f(L), 1 - f(L * p.klen)); break; }
+      case 'blocks3': o.push(p.a / 100, (p.a + p.b) / 100); break;
+      case 'progressive': {
+        const a = p.from / 100, k = Math.round(p.steps || 0);
+        o.push(a);
+        if (k > 1) for (let i = 1; i < k; i++) o.push(a + (1 - a) * i / k);
+        break;
+      }
+      case 'stairs': { const k = Math.max(2, Math.round(p.steps)); for (let i = 1; i < k; i++) o.push(i / k); break; }
+      case 'pyramid': case 'pyramids': { const c = Math.max(1, Math.round(p.count || 1)); for (let i = 1; i < c; i++) o.push(i / c); break; }
+      default: break;
     }
+    return o;
+  }
+  /* Hold-back and race stretches shrink together on short runs so the middle keeps at least 20%. */
+  function scale3(a, b, tot) {
+    a = Math.max(0, a); b = Math.max(0, b);
+    const k = a + b > 0.8 * tot ? 0.8 * tot / (a + b) : 1;
+    return [a * k, b * k];
+  }
+  /* Repeated surges: [start km, end of surge km, end of recovery km] for each surge. */
+  function surgeList(p, tot) {
+    const n = Math.max(1, Math.round(p.n)), a = p.start / 100 * tot, b = Math.max(a, p.end / 100 * tot), out = [];
+    const len = Math.min(p.len, tot / (2 * n)), rec = Math.max(0, p.rec);
+    for (let i = 0; i < n; i++) {
+      const s = n === 1 ? (a + b) / 2 - len / 2 : a + (b - len - a) * i / (n - 1);
+      out.push([s, Math.min(tot, s + len), Math.min(tot, s + len + rec)]);
+    }
+    return out;
+  }
+
+  /* Walk breaks for the run-walk strategies by distance: [startM, endM]. */
+  function walkWindows(id, p, totalM) {
+    const walks = [];
+    if (id !== 'runwalk' && id !== 'aidwalk') return walks;
+    const every = Math.max(0.2, p.every) * 1000, first = p.first > 0 ? p.first * 1000 : every;
+    const wd = Math.min(every * 0.5, p.ws / p.wp * 1000);   // metres walked per break
+    const stop = totalM - Math.max(0, p.noLast || 0) * 1000;
+    for (let end = first; end < totalM - 1 && end <= stop + 1e-6; end += every) {
+      const start = end - wd;
+      if (start > 0) walks.push([start, end]);
+    }
+    return walks;
   }
 
   function segmentsFor(id, totalM, splitM, p, extra, zonesOverride) {
     const cuts = [0, totalM];
-    fracCuts(id, p).forEach(function (f) { if (f > 0 && f < 1) cuts.push(f * totalM); });
+    fracCuts(id, p, totalM).forEach(function (f) { if (f > 0 && f < 1) cuts.push(f * totalM); });
     (extra || []).forEach(function (c) { if (c > 0 && c < totalM) cuts.push(c); });
     const zones = zonesOverride || zonesFor(id, totalM, p).zones;
     zones.forEach(function (z) { cuts.push(z[0], z[1]); });
     for (let pos = splitM; pos < totalM - 0.5; pos += splitM) cuts.push(pos);
-    const walks = [];
-    if (id === 'runwalk') {
-      const every = Math.max(0.2, p.every) * 1000;
-      const wd = Math.min(every * 0.5, p.ws / p.wp * 1000);   // metres walked per break
-      for (let k = 1; k * every < totalM - 1; k++) {
-        const end = k * every, start = end - wd;
-        if (start > 0) { walks.push([start, end]); cuts.push(start, end); }
-      }
-    }
+    const walks = walkWindows(id, p, totalM);
+    walks.forEach(function (w) { cuts.push(w[0], w[1]); });
     cuts.sort(function (a, b) { return a - b; });
     const pts = [0];
     cuts.forEach(function (c) {
@@ -187,7 +334,8 @@
         role: zone ? zone[2] : '',
         zonePace: zone ? zone[3] : undefined,
         incline: zone ? zone[4] : undefined,
-        walk: walks.some(function (w) { return mid > w[0] && mid < w[1]; })
+        mult: zone ? zone[5] : undefined,
+        walk: (zone && zone[2] === 'walk') || walks.some(function (w) { return mid > w[0] && mid < w[1]; })
       });
     }
     return segs;
@@ -205,50 +353,88 @@
       return ((r ^ r >>> 14) >>> 0) / 4294967296;
     };
   }
-  /* Ladder: +1 easy / -1 hard per split. Reps of 1..peak..1 splits with easy recoveries, repeated to fill. */
-  function ladder(n, p) {
-    const wu = Math.max(0, p.wu), cd = Math.max(0, p.cd), out = [];
-    if (n < wu + cd + 3) { for (let i = 0; i < n; i++) out.push(i % 2 ? -1 : 1); return out; }
-    for (let i = 0; i < wu; i++) out.push(1);
-    const reps = [];
-    for (let k = 1; k <= p.peak; k++) reps.push(k);
-    for (let k = p.peak - 1; k >= 1; k--) reps.push(k);
-    let r = 0;
-    while (out.length < n - cd) {
-      const len = reps[r % reps.length]; r++;
-      for (let k = 0; k < len && out.length < n - cd; k++) out.push(-1);
-      for (let k = 0; k < p.easy && out.length < n - cd; k++) out.push(1);
-    }
-    while (out.length < n) out.push(1);
-    return out;
-  }
-  function fartlek(n, v, seed) {
-    const R = rng(seed), out = [];
-    let surge = false;
-    while (out.length < n) {
-      const len = 1 + Math.floor(R() * (surge ? 2 : 3));
-      const amp = v * (0.5 + R() * 0.5);
-      for (let k = 0; k < len && out.length < n; k++) out.push(surge ? 1 - amp : 1 + amp * 0.6);
-      surge = !surge;
-    }
-    return out;
-  }
 
   /* Relative pace multipliers (<1 = faster). Rescaled later so total time = target. */
   function multipliers(id, segs, totalM, p) {
-    const v = (p.v || 0) / 100;
+    const v = (p.v || 0) / 100, tot = totalM / 1000;
     const n = segs.length;
-    const fk = id === 'fartlek' ? fartlek(n, v, p.seed) : null;
-    const lad = id === 'ladder' ? ladder(n, p) : null;
+    const sl = id === 'multisurge' ? surgeList(p, tot) : null;
+    const m3 = id === 'mcmillan3' ? scale3(p.hold, p.race, tot) : null;
+    const clamp01 = function (t) { return Math.max(0, Math.min(1, t)); };
     return segs.map(function (s, i) {
       if (s.walk || s.zonePace || s.role === 'mp' || s.role === 'fast') return 0;
+      if (s.mult != null) return s.mult;
       if (s.role === 'wu' || s.role === 'cd') return 1 + v;
-      const x = (s.startM + s.d / 2) / totalM;
+      const x = (s.startM + s.d / 2) / totalM, km = x * tot;
       switch (id) {
-        case 'negative': return x < p.at / 100 ? 1 + v : 1 - v;
-        case 'progressive': return 1 + v - 2 * v * x;
-        case 'positive': return 1 - v + 2 * v * x;
-        case 'alternating': return Math.floor(i / Math.max(1, p.len)) % 2 === 0 ? 1 + v : 1 - v;
+        case 'negative': {
+          const h = (p.ramp || 0) / tot / 2, at = p.at / 100;
+          if (h > 0) return 1 + v - 2 * v * clamp01((x - (at - h)) / (2 * h));
+          return x < at ? 1 + v : 1 - v;
+        }
+        case 'positive': {
+          const a = p.from / 100;
+          if (x < a) return 1 - v;
+          const t = clamp01((x - a) / Math.max(1e-6, 1 - a));
+          return 1 - v + 2 * v * Math.pow(t, 1 + (p.curve || 0));
+        }
+        case 'ushape': return parab(x, 1 - v, p.low / 100, 1 + v, 1 - v * p.endv / 100);
+        case 'jshape': return parab(x, 1 - 0.2 * v, p.low / 100, 1 + v, 1 - 1.5 * v);
+        case 'revj': return parab(x, 1 - 1.5 * v, p.low / 100, 1 + v, 1 - 0.2 * v);
+        case 'allout': return 1 - v * Math.exp(-x / Math.max(0.01, p.tau / 100));
+        case 'fade': {
+          const a = p.from / 100;
+          return x < a ? 1 : 1 + v * Math.pow(clamp01((x - a) / Math.max(1e-6, 1 - a)), p.curve || 1);
+        }
+        case 'vwave': return 1 + v * Math.sin(2 * Math.PI * km / Math.max(0.1, p.wl));
+        case 'desc': {
+          const b = Math.max(0.1, p.blk), nb = Math.max(1, Math.ceil(tot / b - 1e-9)), k = Math.min(nb - 1, Math.floor(km / b));
+          return nb === 1 ? 1 : 1 + v / 2 - v * k / (nb - 1);
+        }
+        case 'blocks3': return x < p.a / 100 ? 1 + v : (x < (p.a + p.b) / 100 ? 1 : 1 - v);
+        case 'mcmillan3': return km < m3[0] ? 1 + v : (km > tot - m3[1] ? 1 - v : 1);
+        case 'bank': {
+          const a = p.len / 100, r = (p.ramp || 0) / tot;
+          if (x < a) return 1 - v;
+          return r > 0 ? 1 - v + v * clamp01((x - a) / r) : 1;
+        }
+        case 'longkick': {
+          const a = tot - Math.min(p.last, tot);
+          return km < a ? 1 : 1 - v * clamp01((km - a) / Math.max(0.01, tot - a));
+        }
+        case 'controlled': return x < p.first / 100 ? 1 + v : 1;
+        case 'getaway': return km < p.len ? 1 - v : 1;
+        case 'sitkick': return x > 1 - p.last / 100 ? 1 - v : 1;
+        case 'midsurge': {
+          const a = p.at / 100 - p.len / 200, b = p.at / 100 + p.len / 200;
+          return x >= a && x < b ? 1 - v : 1;
+        }
+        case 'multisurge': {
+          for (let k = 0; k < sl.length; k++) {
+            if (km >= sl[k][0] && km < sl[k][1]) return 1 - v;
+            if (km >= sl[k][1] && km < sl[k][2]) return 1 + (p.rv || 0) / 100;
+          }
+          return 1;
+        }
+        case 'breakaway': {
+          const a = p.at / 100 * tot;
+          if (km < a) return 1;
+          return km < a + p.surge ? 1 - v - (p.sv || 0) / 100 : 1 - v;
+        }
+        case 'track': {
+          const L = Math.max(0.1, p.lap);
+          if (km < L) return 1 - (p.fv || 0) / 100;
+          if (km > tot - L * p.klen) return 1 - (p.kv || 0) / 100;
+          return 1;
+        }
+        case 'progressive': {
+          const a = p.from / 100, k = Math.round(p.steps || 0);
+          if (x < a) return 1 + v;
+          let t = clamp01((x - a) / Math.max(1e-6, 1 - a));
+          if (k > 1) t = Math.min(k - 1, Math.floor(t * k)) / (k - 1);
+          return 1 + v - 2 * v * t;
+        }
+        case 'fastfinish': return x > 1 - p.last / 100 ? 1 - v : 1 + v * 0.3;
         case 'pyramid': case 'pyramids': {
           const pk = Math.min(0.95, Math.max(0.05, p.peak / 100));
           const cnt = Math.max(1, Math.round(p.count || 1));
@@ -258,41 +444,9 @@
           return 1 + sg * (v - 2 * v * tri);
         }
         case 'stairs': {
-          const k = Math.min(Math.max(2, p.steps), n);
-          if (k < 2) return 1;
+          const k = Math.max(2, Math.round(p.steps));
           const step = Math.min(k - 1, Math.floor(x * k));
           return 1 + v - 2 * v * step / (k - 1);
-        }
-        case 'interval': {
-          const wu = Math.max(0, p.wu), cd = Math.max(0, p.cd);
-          const hard = Math.max(1, p.hard), easy = Math.max(1, p.easy);
-          if (n < wu + cd + 2) return i % 2 === 0 ? 1 + v : 1 - v;
-          if (i < wu || i >= n - cd) return 1 + v;
-          return ((i - wu) % (hard + easy)) < hard ? 1 - v : 1 + v;
-        }
-        case 'ushape': return parab(x, 1 - v, 0.5, 1 + v, 1 - v);
-        case 'jshape': return parab(x, 1 - 0.2 * v, p.low / 100, 1 + v, 1 - 1.5 * v);
-        case 'revj': return parab(x, 1 - 1.5 * v, p.low / 100, 1 + v, 1 - 0.2 * v);
-        case 'fastfinish': return x > 1 - p.last / 100 ? 1 - v : 1 + v * 0.3;
-        case 'tempo': return (x < p.wu / 100 || x > 1 - p.cd / 100) ? 1 + v : 1 - v * 0.4;
-        case 'fartlek': return fk[i];
-        case 'controlled': return x < p.first / 100 ? 1 + v : 1;
-        case 'sitkick': return x > 1 - p.last / 100 ? 1 - v : 1;
-        case 'midsurge': {
-          const a = p.at / 100 - p.len / 200, b = p.at / 100 + p.len / 200;
-          return x >= a && x < b ? 1 - v : 1;
-        }
-        case 'blocks3': return x < p.a / 100 ? 1 + v : (x < (p.a + p.b) / 100 ? 1 : 1 - v);
-        case 'ladder': return 1 + v * lad[i];
-        case 'surges': {
-          const every = Math.max(2, p.every), len = Math.min(p.len, every - 1);
-          return (i % every) >= every - len ? 1 - v : 1;
-        }
-        case 'sandwich': {
-          const wu = p.wu / 100, cd = p.cd / 100, mid = p.mid / 100;
-          if (x < wu || x > 1 - cd) return 1 + v;
-          const c = (wu + 1 - cd) / 2;
-          return Math.abs(x - c) < mid / 2 ? 1 + v : 1 - v * 0.4;
         }
         default: return 1;
       }
@@ -318,7 +472,8 @@
      zone offset; easy steps share one pace that is solved so the whole run still matches distance and goal. */
   const ZONE_DEFAULTS = { steady: 20, float: 18, sub: -8, lt: -15, hmp: -12, k10: -28, k5: -38 };
   const ZONE_LABELS = { steady: 'Steady (LT1)', float: 'Float', sub: 'Sub-threshold', lt: 'Threshold (LT2)', hmp: 'Half-marathon pace', k10: '10K pace', k5: '5K pace' };
-  const ZONE_TAG = { steady: 'steady', float: 'float', mp: 'MP', fast: 'MP+', sub: 'sub-T', lt: 'threshold', hmp: 'HMP', k10: '10K', k5: '5K', hill: 'hill' };
+  const ZONE_TAG = { steady: 'steady', float: 'float', mp: 'MP', fast: 'MP+', sub: 'sub-T', lt: 'threshold', hmp: 'HMP', k10: '10K', k5: '5K', hill: 'hill',
+    hard: 'rep', stride: 'stride', rec: 'recovery', wu: 'warm-up', cd: 'cool-down', tempo: 'tempo', surge: 'surge' };
   const En = function (km) { return { z: 'easy', km: km }; };
   const Fl = function (w) { return { z: 'easy', fill: w === undefined ? 1 : w }; };
   const Zn = function (z, km, o) { return Object.assign({ z: z, km: km }, o || {}); };
@@ -452,7 +607,10 @@
     STRATEGIES.push({ id: id, group: LR[id].g, mp: true, name: LR[id].name, blurb: LR[id].blurb });
   });
   const LR_UI = {};
-  LR_IDS.forEach(function (id) { LR_UI[id] = LR[id].ui; });
+  LR_IDS.forEach(function (id) {
+    LR_UI[id] = LR[id].ui;
+    UI_DEFS[id] = LR[id].ui.map(function (u) { return [u[0], u[1], u[2], u[3], u[4], u[5], u[5] === 'km' ? 'km' : 0]; });
+  });
 
   function lrLayout(id, p, cfg, totalM) {
     const mp = cfg.mp > 0 ? cfg.mp : 330, zo = Object.assign({}, ZONE_DEFAULTS, cfg.zoneOff || {});
@@ -496,16 +654,163 @@
     return { zones: zones, notes: notes };
   }
 
+  /* ===== Structured workouts (distance and time based) =====
+     Steps: { km | min | fill (weight), m (pace multiplier, rescaled with the rest of the run) or abs (fixed
+     pace in s/km), role }. Fill steps share whatever distance is left. The constant-pace parts are solved so
+     the whole run still matches the distance and goal time. */
+  const Rk = function (km, m, role) { return { km: km, m: m, role: role }; };
+  const Rt = function (min, m, role) { return { min: min, m: m, role: role }; };
+  const Rf = function (w, m, role) { return { fill: w, m: m, role: role }; };
+  const Ab = function (min, pace, role) { return { min: min, abs: pace, role: role }; };
+  const repeat = function (n, fn) { const o = []; for (let i = 0; i < Math.max(0, Math.round(n)); i++) fn(i, o); return o; };
+  const RW = {
+    strides: function (p) {
+      const o = [Rf(1, 1, 'steady')];
+      repeat(p.n, function (i) {
+        o.push(Ab(p.sec / 60, p.sp, 'stride'));
+        if (i < Math.round(p.n) - 1 || p.last) o.push(Ab(p.rec / 60, p.rp, 'rec'));
+      });
+      if (p.cd > 0) o.push(Rk(p.cd, 1, 'steady'));
+      return o;
+    },
+    tempo: function (p) {
+      const v = p.v / 100, e = 1 + v / 2, h = 1 - v / 2, pr = (p.prog || 0) / 100;
+      const o = [Rk(p.wu, e, 'wu')];
+      if (pr > 0) for (let k = 0; k < 4; k++) o.push(Rf(1, h * (1 + pr * (1.5 - k) / 3), 'tempo'));
+      else o.push(Rf(1, h, 'tempo'));
+      o.push(Rk(p.cd, e, 'cd'));
+      return o;
+    },
+    interval: function (p, c) {
+      const v = p.v / 100, e = 1 + v / 2, h = 1 - v / 2, rm = e * (1 + (p.rv || 0) / 100);
+      const repKm = p.repSec > 0 ? p.repSec / (c.base * h) : p.rep, recKm = p.recSec > 0 ? p.recSec / (c.base * rm) : p.rec;
+      let n = Math.round(p.n);
+      if (n <= 0) n = Math.max(1, Math.floor((c.tot - p.wu - p.cd + recKm) / (repKm + recKm)));
+      const o = [Rk(p.wu, e, 'wu')];
+      if (!p.extra) o.push(Rf(1, e, 'wu'));
+      repeat(n, function (i) {
+        o.push(p.repSec > 0 ? Rt(p.repSec / 60, h, 'hard') : Rk(p.rep, h, 'hard'));
+        if (i < n - 1) o.push(p.recSec > 0 ? Rt(p.recSec / 60, rm, 'rec') : Rk(p.rec, rm, 'rec'));
+      });
+      o.push(Rk(p.cd, e, 'cd'));
+      if (p.extra) o.push(Rf(1, e, 'cd'));
+      return o;
+    },
+    ladder: function (p) {
+      const v = p.v / 100, e = 1 + v / 2, h = 1 - v / 2, rungs = [];
+      for (let k = 1; k <= p.rungs; k++) rungs.push(k * p.step);
+      if (p.down) for (let k = p.rungs - 1; k >= 1; k--) rungs.push(k * p.step);
+      const top = p.rungs * p.step, sh = (p.sh || 0) / 100;
+      const o = [Rk(p.wu, e, 'wu')];
+      if (!p.extra) o.push(Rf(1, e, 'wu'));
+      const sets = Math.max(1, Math.round(p.sets));
+      for (let s = 0; s < sets; s++) {
+        rungs.forEach(function (L, i) {
+          o.push(Rk(L, h * (1 - sh * (1 - L / top)), 'hard'));
+          if (!(s === sets - 1 && i === rungs.length - 1)) o.push(Rk(p.rec, e, 'rec'));
+        });
+      }
+      o.push(Rk(p.cd, e, 'cd'));
+      if (p.extra) o.push(Rf(1, e, 'cd'));
+      return o;
+    },
+    alternating: function (p, c) {
+      const v = p.v / 100, o = [Rk(p.wu, 1 + v, 'wu')];
+      const k = Math.max(1, Math.floor((c.tot - p.wu - p.cd) / (p.on + p.off)));
+      repeat(k, function () { o.push(Rk(p.on, 1 - v, 'hard'), Rk(p.off, 1 + v, 'easy')); });
+      o.push(Rf(1, 1 + v, 'easy'), Rk(p.cd, 1 + v, 'cd'));
+      return o;
+    },
+    fartlek: function (p, c) {
+      const v = p.v / 100, R = rng(p.seed), o = [Rk(p.wu, 1 + v * 0.6, 'wu')];
+      let left = c.tot - p.wu - p.cd, surge = true;
+      while (left > 0.15) {
+        const L = Math.min(left, (surge ? p.on : p.off) * (0.5 + R()));
+        o.push(Rk(L, surge ? 1 - v * (0.5 + 0.5 * R()) : 1 + v * 0.6, surge ? 'surge' : 'easy'));
+        left -= L; surge = !surge;
+      }
+      o.push(Rf(1, 1 + v * 0.6, 'easy'), Rk(p.cd, 1 + v * 0.6, 'cd'));
+      return o;
+    },
+    surges: function (p, c) {
+      const v = p.v / 100, sKm = p.lenSec > 0 ? p.lenSec / (c.base * (1 - v)) : p.len;
+      const every = Math.max(sKm + 0.1, p.every), k = Math.max(0, Math.floor((c.tot - p.start - p.end) / every));
+      const o = [Rk(p.start, 1, 'steady')];
+      repeat(k, function () { o.push(Rk(every - sKm, 1, 'steady'), p.lenSec > 0 ? Rt(p.lenSec / 60, 1 - v, 'surge') : Rk(sKm, 1 - v, 'surge')); });
+      o.push(Rf(1, 1, 'steady'));
+      return o;
+    },
+    sandwich: function (p) {
+      const v = p.v / 100, e = 1 + v / 2, h = 1 - v / 2, x = Math.round(p.extra);
+      const o = [Rk(p.wu, e, 'wu')];
+      if (x === 0) o.push(Rf(1, e, 'wu'));
+      o.push(Rk(p.a, h, 'tempo'), Rk(p.mid, e, 'easy'));
+      if (x === 1) o.push(Rf(1, e, 'easy'));
+      o.push(Rk(p.b, h, 'tempo'), Rk(p.cd, e, 'cd'));
+      if (x === 2) o.push(Rf(1, e, 'cd'));
+      return o;
+    },
+    runwalkT: function (p, c) {
+      const runKm = p.run * 60 / c.base, walkKm = p.walk * 60 / p.wp, firstKm = p.first > 0 ? p.first * 60 / c.base : runKm;
+      const k = Math.max(0, Math.floor((c.tot - firstKm + runKm) / (runKm + walkKm)));
+      const o = [];
+      repeat(k, function (i) {
+        o.push(Rt(i === 0 && p.first > 0 ? p.first : p.run, 1, 'run'));
+        o.push(Ab(p.walk, p.wp, 'walk'));
+      });
+      o.push(Rf(1, 1, 'run'));
+      return o;
+    }
+  };
+  const RW_IDS = Object.keys(RW);
+
+  function rwLayout(id, p, cfg, totalM) {
+    const tot = totalM / 1000, notes = [];
+    let base = cfg.T / tot, steps = [], dist = [], scaled = 1;
+    for (let it = 0; it < 30; it++) {
+      steps = RW[id](p, { tot: tot, base: base }).filter(function (s) { return s && s.fill !== 0 && !(s.km <= 0) && !(s.min <= 0); });
+      const paceOf = function (s) { return s.abs || base * (s.m || 1); };
+      dist = steps.map(function (s) { return s.fill != null ? null : (s.km != null ? s.km : s.min * 60 / paceOf(s)); });
+      let fixedSum = 0, fillW = 0;
+      steps.forEach(function (s, i) { if (s.fill != null) fillW += s.fill; else fixedSum += dist[i]; });
+      scaled = 1;
+      if (fillW > 0) {
+        let room = tot - fixedSum;
+        if (room < 0) { scaled = tot / fixedSum; room = 0; }
+        steps.forEach(function (s, i) { dist[i] = s.fill != null ? room * s.fill / fillW : dist[i] * scaled; });
+      } else {
+        scaled = fixedSum > 0 ? tot / fixedSum : 1;
+        dist = dist.map(function (d) { return d * scaled; });
+      }
+      let fixedTime = 0, relW = 0;
+      steps.forEach(function (s, i) { if (s.abs) fixedTime += dist[i] * s.abs; else relW += dist[i] * (s.m || 1); });
+      const nb = relW > 1e-9 ? (cfg.T - fixedTime) / relW : base;
+      if (!(nb > 0)) break;
+      const done = Math.abs(nb - base) < 0.002;
+      base = nb;
+      if (done) break;
+    }
+    if (scaled < 0.995) notes.push('The structure is longer than your run, so every part was scaled to ' + Math.round(scaled * 100) + '% to fit.');
+    const zones = []; let cum = 0;
+    steps.forEach(function (s, i) {
+      if (dist[i] <= 1e-6) return;
+      const a = cum * 1000; cum += dist[i];
+      zones.push([a, cum * 1000, s.role, s.abs || undefined, undefined, s.abs ? undefined : (s.m || 1)]);
+    });
+    if (zones.length) zones[zones.length - 1][1] = totalM;
+    return { zones: zones, notes: notes };
+  }
+
   /*
    cfg: { km, T (target s), treadmill, round, paceStep (s), speedStep (km/h), group (km, 0 = each split),
           comp, splitM (m), sp (per-strategy params), firstSlow (s/km, first km), kick (s/km, last km) }
   */
   function plan(id, cfg) {
-    const p = params(id, cfg.sp);
+    const p = resolveParams(id, cfg.sp, cfg.km);
     const mp = cfg.mp > 0 ? cfg.mp : 330;
     const totalM = Math.round(cfg.km * 1000);
     const win0 = Math.min(1000, totalM / 3);
-    const lr = LR[id] ? lrLayout(id, p, cfg, totalM) : null;
+    const lr = LR[id] ? lrLayout(id, p, cfg, totalM) : (RW[id] ? rwLayout(id, p, cfg, totalM) : null);
     const segs = segmentsFor(id, totalM, cfg.splitM, p, [cfg.firstSlow ? win0 : 0, cfg.kick ? totalM - win0 : 0], lr && lr.zones);
     const m = multipliers(id, segs, totalM, p);
     segs.forEach(function (s) {
@@ -580,10 +885,9 @@
     }
     res.warn = w;
     res.notes = lr ? lr.notes.slice() : (MP_IDS.indexOf(id) >= 0 ? zonesFor(id, totalM, p).notes : []);
-    if (lr) { const off = Math.round(base - mp); res.notes.push('Easy parts run at ' + fmtT(base) + ' /km (MP' + (off >= 0 ? '+' : '\u2212') + Math.abs(off) + ' s/km).'); }
-    if ((id === 'interval' && segs.length < Math.max(0, p.wu) + Math.max(0, p.cd) + 2) || (id === 'ladder' && segs.length < Math.max(0, p.wu) + Math.max(0, p.cd) + 3)) {
-      res.notes.push('Too few splits for the warm-up and cool-down you set, so easy and hard splits simply alternate. Use a shorter split length.');
-    }
+    if (RW[id] && (num <= 0 || !(base > 0))) w.push('The fixed-pace parts (strides, recoveries or walk breaks) take longer than your goal time allows. Shorten them or raise the goal time.');
+    if ((id === 'strides' || id === 'runwalkT') && base > 0) res.notes.push('Steady running at ' + fmtT(base) + ' /km.');
+    if (LR[id]) { const off = Math.round(base - mp); res.notes.push('Easy parts run at ' + fmtT(base) + ' /km (MP' + (off >= 0 ? '+' : '\u2212') + Math.abs(off) + ' s/km).'); }
     res.half1 = timeAt(res, totalM / 2);
     res.half2 = cum - res.half1;
     return res;
@@ -928,7 +1232,7 @@
   }
 
   const api = { qzWorkout: qzWorkout,
-    STRATEGIES: STRATEGIES, MP_IDS: MP_IDS, LR_IDS: LR_IDS, LR_UI: LR_UI, ZONE_DEFAULTS: ZONE_DEFAULTS, ZONE_LABELS: ZONE_LABELS, ZONE_TAG: ZONE_TAG,
+    STRATEGIES: STRATEGIES, MP_IDS: MP_IDS, UI_DEFS: UI_DEFS, RW_IDS: RW_IDS, resolveParams: resolveParams, RESHAPED_V5: RESHAPED_V5, LR_IDS: LR_IDS, LR_UI: LR_UI, ZONE_DEFAULTS: ZONE_DEFAULTS, ZONE_LABELS: ZONE_LABELS, ZONE_TAG: ZONE_TAG,
     isMpLike: function (id) { return MP_IDS.indexOf(id) >= 0 || !!LR[id]; }, PARAM_DEFAULTS: PARAM_DEFAULTS, params: params, plan: plan, timeAt: timeAt,
     checkpoints: checkpoints, windows: windows, windowsByTime: windowsByTime, distAt: distAt,
     vdot: vdot, predictTime: predictTime, PRED: PRED, zoneModel: zoneModel, paceZoneOf: paceZoneOf, hrZoneOf: hrZoneOf, hrPct: hrPct, hrExpected: hrExpected, zoneSpan: zoneSpan, timeInZones: timeInZones, hrText: hrText,

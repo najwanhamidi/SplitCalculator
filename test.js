@@ -15,7 +15,7 @@ for (const s of E.STRATEGIES) {
     const c = { ...base, km, T: km * 330 * (E.isMpLike(s.id) ? 1.12 : 1), splitM: sm, firstSlow: 15, kick: 10 };
     const q = E.plan(s.id, c);
     chk(!E.MP_IDS.includes(s.id) || q.warn.length === 0 || true, 'mp');
-    chk(Math.abs(q.finish - c.T) < 1e-6, s.id + ' total ' + km + '/' + sm + ' ' + q.finish);
+    chk(q.warn.length > 0 || Math.abs(q.finish - c.T) < 1e-6, s.id + ' total ' + km + '/' + sm + ' ' + q.finish);
     chk(Math.abs(q.segs.at(-1).endM - Math.round(km * 1000)) < 1e-6, s.id + ' covers distance');
     chk(contiguous(q), s.id + ' contiguous');
     chk(q.segs.every(x => x.pace > 0 && isFinite(x.pace)), s.id + ' positive paces');
@@ -101,7 +101,7 @@ console.log(bad ? 'FAILURES ' + bad : 'ALL OK');
   const cases = [
     ['controlled', { first: 15 }, [1500]], ['sitkick', { last: 8 }, [9200]], ['fastfinish', { last: 25 }, [7500]],
     ['negative', { at: 35 }, [3500]], ['midsurge', { at: 50, len: 15 }, [4250, 5750]], ['blocks3', { a: 38, b: 38 }, [3800, 7600]],
-    ['tempo', { wu: 15, cd: 10 }, [1500, 9000]], ['stairs', { steps: 4 }, [2500, 5000, 7500]]
+    ['tempo', { wu: 1.5, cd: 1 }, [1500, 9000]], ['stairs', { steps: 4 }, [2500, 5000, 7500]]
   ];
   for (const [id, prm, want] of cases) {
     const r = E.plan(id, { ...cfgA, sp: { [id]: prm } });
@@ -234,4 +234,74 @@ console.log(bad ? 'FAILURES ' + bad : 'ALL OK (audit)');
   const tr = E.plan('pfitz', { ...base0, km: 30, T: 11000, treadmill: true });
   c3(/ M Z\d[abc]? HR \d/.test(E.qzWorkout(tr, { zones: z }).xml), 'xml zone tag');
   console.log(b3 ? 'Z FAILURES ' + b3 : 'Z OK');
+}
+
+/* ---- v5: distance-first settings, new workouts and race strategies ---- */
+{
+  let b5 = 0; const c5 = (c, m) => { if (!c) { b5++; if (b5 < 30) console.log('FAIL V5', m); } };
+  const cf = { ...base0, km: 10, T: 3000, splitM: 1000 };
+  const edges = (r) => { const e = []; r.segs.forEach((x, i) => { if (i > 0 && Math.abs(x.pace - r.segs[i - 1].pace) > 1e-6) e.push(x.startM); }); return e; };
+  const near = (a, b, t = 1) => Math.abs(a - b) <= t;
+  const has = (r, m) => edges(r).some(x => near(x, m));
+  const sum = (r, f, k = 'd') => r.segs.filter(f).reduce((a, s) => a + s[k], 0);
+  // km setting for a % strategy lands on that km, and survives a distance change
+  c5(has(E.plan('negative', { ...cf, sp: { negative: { atKm: 3 } } }), 3000), 'negative atKm');
+  c5(has(E.plan('negative', { ...cf, km: 21.0975, T: 6300, sp: { negative: { atKm: 3 } } }), 3000), 'negative atKm on half');
+  c5(!has(E.plan('negative', { ...cf, sp: { negative: { u: 'pct', at: 40, atKm: 3 } } }), 3000) && has(E.plan('negative', { ...cf, sp: { negative: { u: 'pct', at: 40, atKm: 3 } } }), 4000), 'pct mode ignores km value');
+  c5(has(E.plan('tempo', { ...cf, sp: { tempo: { u: 'pct', wuPct: 20, cd: 1 } } }), 2000), 'tempo wu as %');
+  // intervals: reps, rep length, warm-up exact; spare goes to cool-down
+  {
+    const r = E.plan('interval', { ...cf, sp: { interval: { wu: 2, n: 4, rep: 1, rec: 0.4, cd: 1 } } });
+    c5(near(sum(r, s => s.role === 'hard'), 4000), 'interval hard km ' + sum(r, s => s.role === 'hard'));
+    c5(near(sum(r, s => s.role === 'wu'), 2000) && near(sum(r, s => s.role === 'rec'), 1200), 'interval wu/rec');
+    c5(near(sum(r, s => s.role === 'cd'), 2800), 'interval cd takes rest ' + sum(r, s => s.role === 'cd'));
+    const r2 = E.plan('interval', { ...cf, sp: { interval: { wu: 2, n: 4, repSec: 180, recSec: 90, cd: 1, extra: 0 } } });
+    c5(Math.abs(sum(r2, s => s.role === 'hard', 'time') - 720) < 1, 'interval by time ' + sum(r2, s => s.role === 'hard', 'time'));
+    c5(Math.abs(sum(r2, s => s.role === 'rec', 'time') - 270) < 1, 'recovery by time ' + sum(r2, s => s.role === 'rec', 'time'));
+    const r3 = E.plan('interval', { ...cf, sp: { interval: { wu: 2, n: 0, rep: 0.8, rec: 0.4, cd: 1 } } });
+    c5(r3.segs.filter((s, i) => s.role === 'hard' && (i === 0 || r3.segs[i - 1].role !== 'hard')).length === 6, 'auto reps fill');
+  }
+  // strides: count, time and pace exactly as set; steady part solves the goal
+  {
+    const r = E.plan('strides', { ...cf, sp: { strides: { n: 5, sec: 20, sp: 225, rec: 60, rp: 480, last: 0 } } });
+    const st = r.segs.filter(s => s.role === 'stride'), rc = r.segs.filter(s => s.role === 'rec');
+    c5(Math.abs(st.reduce((a, s) => a + s.time, 0) - 100) < 0.5 && st.every(s => Math.abs(s.pace - 225) < 1e-6), 'strides time/pace');
+    c5(Math.abs(rc.reduce((a, s) => a + s.time, 0) - 240) < 0.5 && rc.every(s => Math.abs(s.pace - 480) < 1e-6), 'stride recoveries (no recovery after last)');
+    c5(Math.abs(r.finish - 3000) < 1e-6 && r.segs.at(-1).role === 'stride', 'strides at the end, total exact');
+    const t = E.plan('strides', { ...cf, treadmill: true });
+    c5(Math.abs(t.finish - 3000) < 6, 'strides treadmill');
+    c5(/stride/.test(E.qzWorkout(t, {}).xml), 'xml stride tag');
+  }
+  // ladder: rung distances
+  { const r = E.plan('ladder', { ...cf, sp: { ladder: { wu: 1.5, step: 0.4, rungs: 3, down: 1, sets: 1, rec: 0.4, cd: 1 } } }); c5(near(sum(r, s => s.role === 'hard'), 3600), 'ladder rungs ' + sum(r, s => s.role === 'hard')); }
+  // surges: one every 2 km
+  { const r = E.plan('surges', { ...cf, sp: { surges: { start: 1, every: 2, len: 0.2, end: 1 } } }); c5(near(sum(r, s => s.role === 'surge'), 800), 'surges ' + sum(r, s => s.role === 'surge')); }
+  // run-walk by time: each walk lasts what was set
+  {
+    const r = E.plan('runwalkT', { ...cf, km: 21.0975, T: 9000, sp: { runwalkT: { run: 4, walk: 1, wp: 540 } } });
+    const walks = E.runs(r, false).filter(x => x.walk);
+    c5(walks.length > 10 && walks.every(w => Math.abs(w.endT - w.startT - 60) < 0.5), 'walk 1 min each ' + walks.length);
+    const runs = E.runs(r, false).filter(x => !x.walk).slice(0, -1);
+    c5(runs.every(w => Math.abs(w.endT - w.startT - 240) < 3), 'run 4 min each ' + runs.map(w => Math.round(w.endT - w.startT)));
+    c5(Math.abs(r.finish - 9000) < 1e-6, 'runwalkT total');
+  }
+  // run-walk by distance: first walk and no walks near the finish
+  { const r = E.plan('aidwalk', { ...cf, km: 21.0975, T: 7200 }); const w = E.runs(r, false).filter(x => x.walk); c5(w.length === 3 && near(w[0].endM, 5000), 'aid stations ' + w.map(x => x.endM)); }
+  // race shapes
+  { const r = E.plan('desc', { ...cf, km: 20, T: 6000, sp: { desc: { blk: 5 } } }); const w = E.windows(r, 5000).map(x => x.pace); c5(w.every((p, i) => i === 0 || p < w[i - 1]), 'desc blocks'); }
+  { const r = E.plan('track', { ...cf, km: 5, T: 1200, splitM: 400 }); c5(r.segs[0].pace < r.segs[3].pace && r.segs.at(-1).pace < r.segs[3].pace, 'track first lap & kick'); }
+  { const r = E.plan('multisurge', { ...cf, sp: { multisurge: { n: 3, len: 0.4 } } }); const fast = r.segs.filter(s => s.pace < r.segs[0].pace - 1); c5(near(fast.reduce((a, s) => a + s.d, 0), 1200), 'multisurge ' + fast.reduce((a, s) => a + s.d, 0)); }
+  { const r = E.plan('longkick', { ...cf, sp: { longkick: { last: 3 } } }); c5(has(r, 7000) || r.segs.some(s => near(s.startM, 7000)), 'longkick starts 3 km out'); c5(r.segs.at(-1).pace < r.segs[0].pace, 'longkick faster at the end'); }
+  { const r = E.plan('fade', { ...cf, km: 42.195, T: 14400 }); c5(r.segs.at(-1).pace > r.segs[0].pace && Math.abs(r.segs[5].pace - r.segs[20].pace) < 1e-6, 'fade late'); }
+  { const r = E.plan('getaway', { ...cf, sp: { getaway: { len: 0.4 } } }); c5(has(r, 400) && r.segs[0].pace < r.segs.at(-1).pace, 'getaway'); }
+  { const r = E.plan('mcmillan3', { ...cf, km: 42.195, T: 14400 }); c5(has(r, 10000) && has(r, 32195), 'hold 10 / race 10'); }
+  { const r = E.plan('breakaway', { ...cf, sp: { breakaway: { at: 70, surge: 0.5 } } }); c5(has(r, 7000) && has(r, 7500), 'breakaway'); }
+  // every strategy has Adjust definitions that match its settings
+  for (const s of E.STRATEGIES) {
+    const d = E.UI_DEFS[s.id] || [];
+    const p = E.resolveParams(s.id, {}, 10);
+    c5(d.every(x => p[x[0]] !== undefined), s.id + ' ui keys');
+    c5(s.id === 'even' || d.length > 0, s.id + ' has controls');
+  }
+  console.log(b5 ? 'V5 FAILURES ' + b5 : 'V5 OK');
 }

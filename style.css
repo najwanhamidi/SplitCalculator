@@ -206,3 +206,6 @@ td.zc { text-align: left; }
 .hcmp > b { display: block; margin-bottom: 4px; }
 .hcmp > div { line-height: 2; }
 .hcmp.cur > b::after { content: ' · selected'; font-weight: 400; color: var(--ink3); }
+
+.unitrow { display: grid; gap: 6px; margin: 4px 0 14px; }
+.unitrow .seg button { min-height: 38px; padding: 7px; }

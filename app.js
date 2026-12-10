@@ -14,70 +14,13 @@
     incline: 0, mp: 330, zoneOff: Object.assign({}, E.ZONE_DEFAULTS),
     tcust: { unit: 'km', v: 2 },   // custom table rows: every v km or every v min
     zones: { on: false, lthr: 165, raceM: 10000, raceSec: 3000, pm: 'best', hm: 'best' },
-    slots: {}    // strategy -> colour slot 1..8, kept while selected
+    slots: {},   // strategy -> colour slot 1..8, kept while selected
+    ver: 5
   };
   var STRATS = E.STRATEGIES;
   var st = load();
   var ui = { tuneOpen: {}, tableClosed: {}, expOpen: {} };   // per-session UI state, not saved
   var last = {};                                 // latest plan per strategy (for hover/copy)
-
-  /* Per-strategy controls shown in each card's "Adjust" panel. */
-  var SW = function (v) { return '±' + v + '%'; }, PCT = function (v) { return v + '% of distance'; };
-  var TUNE = {
-    negative: [
-      { k: 'v', label: 'Pace swing', min: 0.5, max: 8, step: 0.5, fmt: function (v) { return '±' + v + '%'; } },
-      { k: 'at', label: 'Speed up at', min: 20, max: 80, step: 5, fmt: function (v) { return v + '% of distance'; } }
-    ],
-    progressive: [{ k: 'v', label: 'Start to finish swing', min: 0.5, max: 8, step: 0.5, fmt: function (v) { return '±' + v + '%'; } }],
-    positive: [{ k: 'v', label: 'Start to finish swing', min: 0.5, max: 8, step: 0.5, fmt: function (v) { return '±' + v + '%'; } }],
-    alternating: [
-      { k: 'v', label: 'Pace swing', min: 0.5, max: 8, step: 0.5, fmt: function (v) { return '±' + v + '%'; } },
-      { k: 'len', label: 'Switch every', min: 1, max: 5, step: 1, fmt: function (v) { return v + (v > 1 ? ' splits' : ' split'); } }
-    ],
-    pyramid: [
-      { k: 'v', label: 'Pace swing', min: 0.5, max: 8, step: 0.5, fmt: SW },
-      { k: 'peak', label: 'Fastest at', min: 20, max: 80, step: 5, fmt: PCT },
-      { k: 'count', label: 'Pyramids', min: 1, max: 8, step: 1, fmt: function (v) { return v; } },
-      { k: 'alt', label: 'Alternate direction', min: 0, max: 1, step: 1, fmt: function (v) { return +v ? 'on' : 'off'; } }
-    ],
-    pyramids: [
-      { k: 'v', label: 'Pace swing', min: 0.5, max: 8, step: 0.5, fmt: SW },
-      { k: 'count', label: 'Pyramids', min: 1, max: 8, step: 1, fmt: function (v) { return v; } },
-      { k: 'peak', label: 'Fastest at', min: 20, max: 80, step: 5, fmt: function (v) { return v + '% into each'; } },
-      { k: 'alt', label: 'Alternate direction', min: 0, max: 1, step: 1, fmt: function (v) { return +v ? 'on' : 'off'; } }
-    ],
-    mplong: [
-      { k: 'n', label: 'Marathon-pace blocks', min: 1, max: 8, step: 1, fmt: function (v) { return v; } },
-      { k: 'start', label: 'MP stretch starts at', min: 0, max: 80, step: 5, fmt: PCT },
-      { k: 'len', label: 'MP stretch length', min: 10, max: 90, step: 5, fmt: PCT },
-      { k: 'rest', label: 'Easy gap between blocks', min: 0.5, max: 5, step: 0.5, fmt: function (v) { return v + ' km'; } }
-    ],
-    mpfinish: [{ k: 'len', label: 'Marathon pace for the last', min: 10, max: 90, step: 5, fmt: PCT }],
-    mpbuild: [
-      { k: 'easy', label: 'Easy start', min: 5, max: 60, step: 5, fmt: PCT },
-      { k: 'mpl', label: 'Marathon-pace block', min: 10, max: 70, step: 5, fmt: PCT },
-      { k: 'v', label: 'Faster finish by', min: 1, max: 10, step: 0.5, fmt: function (v) { return v + '% vs MP'; } }
-    ],
-    mpintervals: [
-      { k: 'n', label: 'Marathon-pace blocks', min: 1, max: 10, step: 1, fmt: function (v) { return v; } },
-      { k: 'blkLen', label: 'Block length', min: 0, max: 15, step: 0.5, fmt: function (v) { return +v === 0 ? 'auto' : v + ' km, cool-down takes the rest'; } },
-      { k: 'rest', label: 'Easy recovery', min: 0.5, max: 5, step: 0.5, fmt: function (v) { return v + ' km'; } },
-      { k: 'wu', label: 'Warm-up', min: 0, max: 10, step: 0.5, fmt: function (v) { return v + ' km'; } },
-      { k: 'cd', label: 'Cool-down', min: 0, max: 10, step: 0.5, fmt: function (v) { return v + ' km'; } },
-      { k: 'v', label: 'Warm-up/cool-down slower by', min: 0, max: 10, step: 0.5, fmt: function (v) { return v + '%'; } }
-    ]
-  };
-
-  /* Long-run structures: sliders come straight from the engine's template definitions. */
-  var UF = {
-    km: function (v) { return v + ' km'; }, min: function (v) { return v + (v === 1 ? ' min' : ' min'); }, s: function (v) { return v + ' s'; },
-    x: function (v) { return v; }, pct: function (v) { return v + '%'; }, pctmp: function (v) { return v + '% of MP speed'; },
-    pcti: function (v) { return v + '% incline'; }, fl: function (v) { return +v ? 'float' : 'easy jog'; }, z2: function (v) { return +v ? '10K pace' : 'half-marathon pace'; },
-    off: function (v) { return 'MP' + (v >= 0 ? '+' : '\u2212') + Math.abs(v) + ' s/km'; }
-  };
-  E.LR_IDS.forEach(function (id) {
-    TUNE[id] = E.LR_UI[id].map(function (u) { return { k: u[0], label: u[1], min: u[2], max: u[3], step: u[4], fmt: UF[u[5]] || UF.x }; });
-  });
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function merge(into, from) { for (var k in from) if (k in into) into[k] = from[k]; return into; }
@@ -85,16 +28,22 @@
     var o = clone(DEFAULTS);
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw) merge(o, JSON.parse(raw));
+      if (raw) merge(o, migrate(JSON.parse(raw)));
     } catch (e) {}
     // Shared link: #s=<base64 json>
     try {
       var m = location.hash.match(/^#s=(.+)$/);
       if (m) {
-        merge(o, JSON.parse(atob(decodeURIComponent(m[1]))));
+        merge(o, migrate(JSON.parse(atob(decodeURIComponent(m[1])))));
         history.replaceState(null, '', location.pathname + location.search);
       }
     } catch (e) {}
+    return o;
+  }
+  /* Older saved settings for reshaped strategies (splits or % based) would mean something else now. */
+  function migrate(o) {
+    if (o && o.ver !== 5 && o.sp) E.RESHAPED_V5.forEach(function (id) { delete o.sp[id]; });
+    if (o) o.ver = 5;
     return o;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
@@ -152,7 +101,7 @@
     $('paceStep').value = st.paceStep; $('speedStep').value = st.speedStep; $('group').value = st.group;
     $('incline').value = st.incline; $('firstSlow').value = st.firstSlow; $('kick').value = st.kick;
     var box = $('strats'), html = '';
-    [['race', 'Race pacing'], ['workout', 'Workouts'], ['marathon', 'Marathon-pace templates'], ['lrmp', 'Marathon-pace long runs'], ['lrot', 'Other long-run workouts']].forEach(function (g) {
+    [['race', 'Race pacing profiles'], ['tactic', 'Race tactics and run-walk'], ['workout', 'Workouts'], ['marathon', 'Marathon-pace templates'], ['lrmp', 'Marathon-pace long runs'], ['lrot', 'Other long-run workouts']].forEach(function (g) {
       var fold = g[0] === 'lrmp' || g[0] === 'lrot';
       var any = STRATS.some(function (s) { return s.group === g[0] && st.sel.indexOf(s.id) >= 0; });
       var cnt = STRATS.filter(function (s) { return s.group === g[0]; }).length;
@@ -301,7 +250,7 @@
 
     var c = cfg();
     var plans = STRATS.filter(function (s) { return st.sel.indexOf(s.id) >= 0; }).map(function (s) {
-      var r = E.plan(s.id, c); last[s.id] = r; return { s: s, r: r };
+      var r = E.plan(s.id, c); last[s.id] = r; lastBase[s.id] = r.base; return { s: s, r: r };
     });
     if (!plans.length) { res.innerHTML = '<p class="hint">Pick at least one strategy above.</p>'; return; }
     var html = '';
@@ -319,16 +268,79 @@
       tuneHtml(id) + '<div class="body" id="body-' + id + '">' + bodyHtml(p.r) + '</div></article>';
   }
 
+  /* Per-strategy controls ("Adjust this strategy"), defined in the engine for every strategy.
+     Settings that place or size a part of the run can be set in km (default) or as % of the run. */
+  var lastBase = {};
+  var SOFT = { wu: 1, cd: 1, rec: 1, steady: 1, float: 1 };   // roles not highlighted in the pace plan
+  var FMT = {
+    sw: function (v, id) { var b = lastBase[id]; return '±' + v + '%' + (b > 0 ? ' (≈ ±' + Math.round(b * v / 100) + ' s/km)' : ''); },
+    pctv: function (v, id) { var b = lastBase[id]; return v + '%' + (b > 0 && v > 0 ? ' (≈ ' + Math.round(b * v / 100) + ' s/km)' : ''); },
+    pctvmp: function (v) { return v + '% vs MP (≈ ' + Math.round(st.mp * v / 100) + ' s/km)'; }, pctmp: function (v) { return v + '% of MP speed'; },
+    x: function (v) { return v; }, km: function (v) { return v + ' km'; }, s: function (v) { return v + ' s'; },
+    min: function (v) { return v + ' min'; }, laps: function (v) { return v + (v === 1 ? ' lap' : ' laps'); },
+    pace: function (v) { return tm() ? (3600 / v).toFixed(1) + ' km/h' : E.fmtT(v) + ' /km'; },
+    onoff: function (v) { return +v ? 'on' : 'off'; }, curve: function (v) { return ['even fade', 'steeper late', 'steepest late'][+v] || v; },
+    steps: function (v) { return +v ? v + ' steps' : 'smooth'; }, reps: function (v) { return +v ? v : 'as many as fit'; },
+    extra2: function (v) { return +v ? 'cool-down' : 'warm-up'; }, extra3: function (v) { return ['warm-up', 'easy middle', 'cool-down'][+v]; },
+    inpct: function (v) { return v + '% into each'; }, pct: function (v) { return v + '%'; },
+    pcti: function (v) { return v + '% incline'; }, fl: function (v) { return +v ? 'float' : 'easy jog'; }, z2: function (v) { return +v ? '10K pace' : 'half-marathon pace'; },
+    off: function (v) { return 'MP' + (v >= 0 ? '+' : '−') + Math.abs(v) + ' s/km'; }
+  };
+  var tuneDefs = function (id) { return E.UI_DEFS[id] || []; };
+  var hasPos = function (id) { return tuneDefs(id).some(function (d) { return d[6]; }); };
+  var unitOf = function (id) { return (st.sp[id] && st.sp[id].u) === 'pct' ? 'pct' : 'km'; };
+  var r2 = function (v, step) { return Math.round(v / step) * step; };
+  var trim = function (v) { return +(+v).toFixed(2); };
+  function kmStep(tot) { return tot <= 5 ? 0.05 : (tot <= 25 ? 0.1 : (tot <= 60 ? 0.25 : 0.5)); }
+  /* One slider: its stored key, range, value and label text, in the card's current unit. */
+  function sliderOf(id, d, rp) {
+    var k = d[0], pos = d[6], tot = st.km, v = rp[k], zero = d[7];
+    var label = function (val, txt) { return +val === 0 && zero ? zero : txt; };
+    if (!pos) return { key: k, min: d[2], max: d[3], step: d[4], v: v, txt: label(v, (FMT[d[5]] || FMT.x)(v, id)) };
+    var km = pos === 'km' ? v : v * tot / 100, pc = pos === 'pct' ? v : (tot > 0 ? v / tot * 100 : 0);
+    var both = function () { return trim(km) + ' km · ' + Math.round(pc) + '%'; };
+    if (unitOf(id) === 'km') {
+      if (pos === 'km') return { key: k, min: d[2], max: Math.max(d[2], Math.min(d[3], tot)), step: d[4], v: v, txt: label(v, both()) };
+      var s = kmStep(tot);
+      return { key: k + 'Km', min: trim(r2(d[2] * tot / 100, s)), max: trim(r2(d[3] * tot / 100, s)), step: s, v: trim(r2(km, s)), txt: label(v, both()) };
+    }
+    if (pos === 'pct') return { key: k, min: d[2], max: d[3], step: d[4] < 1 ? d[4] : 1, v: v, txt: label(v, both()) };
+    return { key: k + 'Pct', min: trim(Math.max(0, d[2] / tot * 100)), max: trim(Math.min(100, d[3] / tot * 100)), step: 0.5, v: trim(r2(pc, 0.5)), txt: label(v, both()) };
+  }
   function tuneHtml(id) {
-    var defs = TUNE[id];
-    if (!defs) return '';
-    var prm = E.params(id, st.sp);
+    var defs = tuneDefs(id);
+    if (!defs.length) return '';
+    var rp = E.resolveParams(id, st.sp, st.km);
     var fields = defs.map(function (d) {
-      return '<label><span>' + d.label + ': <b data-out="' + d.k + '">' + d.fmt(prm[d.k]) + '</b></span>' +
-        '<input type="range" data-strat="' + id + '" data-k="' + d.k + '" min="' + d.min + '" max="' + d.max + '" step="' + d.step + '" value="' + prm[d.k] + '"></label>';
+      var o = sliderOf(id, d, rp);
+      return '<label><span>' + d[1] + ': <b data-out="' + d[0] + '">' + esc(o.txt) + '</b></span>' +
+        '<input type="range" data-strat="' + id + '" data-k="' + d[0] + '" data-key="' + o.key + '" min="' + o.min + '" max="' + o.max + '" step="' + o.step + '" value="' + o.v + '"></label>';
     }).join('');
-    return '<details class="tune" data-tune="' + id + '"' + (ui.tuneOpen[id] ? ' open' : '') + '><summary>Adjust this strategy</summary>' +
+    var u = unitOf(id);
+    var unitSeg = hasPos(id) ? '<div class="unitrow"><span class="lbl">Set positions and lengths in</span><div class="seg" role="radiogroup" aria-label="Set positions and lengths in">' +
+      '<button type="button" role="radio" data-unit="km" data-ustrat="' + id + '" aria-checked="' + (u === 'km') + '">km</button>' +
+      '<button type="button" role="radio" data-unit="pct" data-ustrat="' + id + '" aria-checked="' + (u === 'pct') + '">% of run</button></div></div>' : '';
+    return '<details class="tune" data-tune="' + id + '"' + (ui.tuneOpen[id] ? ' open' : '') + '><summary>Adjust this strategy</summary>' + unitSeg +
       '<div class="grid2">' + fields + '</div><button type="button" class="btn" data-resetstrat="' + id + '">Reset to default</button></details>';
+  }
+  /* Refresh the value labels in an open Adjust panel after a change. */
+  function refreshTune(id) {
+    var box = document.querySelector('[data-tune="' + id + '"]'); if (!box) return;
+    var rp = E.resolveParams(id, st.sp, st.km);
+    tuneDefs(id).forEach(function (d) {
+      var out = box.querySelector('[data-out="' + d[0] + '"]');
+      if (out) out.textContent = sliderOf(id, d, rp).txt;
+    });
+  }
+  /* Switch a strategy between km and % without changing its plan. */
+  function setUnit(id, u) {
+    var rp = E.resolveParams(id, st.sp, st.km), sp = st.sp[id] = st.sp[id] || {}, tot = st.km;
+    tuneDefs(id).forEach(function (d) {
+      var k = d[0];
+      if (d[6] === 'pct') { if (u === 'km') sp[k + 'Km'] = trim(rp[k] * tot / 100); else { sp[k] = rp[k]; delete sp[k + 'Km']; } }
+      if (d[6] === 'km') { if (u === 'pct') sp[k + 'Pct'] = trim(rp[k] / tot * 100); else { sp[k] = trim(rp[k]); delete sp[k + 'Pct']; } }
+    });
+    sp.u = u;
   }
 
   /* Table row options: the chosen split, whole km, and 5 km blocks where they add something. */
@@ -388,7 +400,7 @@
 
     var zr = zm(), z = zr;
     var runs = E.runs(r, tm()).map(function (x) {
-      return '<li' + (x.walk ? ' class="walk"' : (E.ZONE_TAG[x.role] ? ' class="mpr"' : '')) + '>' + kmTxt(x.startM) + '–' + kmTxt(x.endM) + ' km · ' + (x.walk ? 'walk ' : '') + (E.ZONE_TAG[x.role] ? E.ZONE_TAG[x.role] + ' ' : '') + '<b>' + x.label + '</b> ' + unit() + (tm() && x.incline != null ? ' @ ' + x.incline + '% incline' : '') + ' · until ' + E.fmtT(x.endT) + (zr ? ' · ' + zText(zr, (x.endT - x.startT) / ((x.endM - x.startM) / 1000), x.walk) : '') + '</li>';
+      return '<li' + (x.walk ? ' class="walk"' : (E.ZONE_TAG[x.role] && !SOFT[x.role] ? ' class="mpr"' : '')) + '>' + kmTxt(x.startM) + '–' + kmTxt(x.endM) + ' km · ' + (x.walk ? 'walk ' : '') + (E.ZONE_TAG[x.role] ? E.ZONE_TAG[x.role] + ' ' : '') + '<b>' + x.label + '</b> ' + unit() + (tm() && x.incline != null ? ' @ ' + x.incline + '% incline' : '') + ' · until ' + E.fmtT(x.endT) + (zr ? ' · ' + zText(zr, (x.endT - x.startT) / ((x.endM - x.startM) / 1000), x.walk) : '') + '</li>';
     }).join('');
     var cps = E.checkpoints(r);
     var cpHtml = cps.length ? '<div class="cp"><h4>Checkpoints</h4><ul class="plan">' + cps.map(function (c) {
@@ -581,7 +593,7 @@
   }
 
   function updateCard(id) {
-    var r = E.plan(id, cfg()); last[id] = r;
+    var r = E.plan(id, cfg()); last[id] = r; lastBase[id] = r.base;
     var body = $('body-' + id); if (body) body.innerHTML = bodyHtml(r);
     var cmp = $('compare');
     if (cmp) {
@@ -644,13 +656,10 @@
   document.addEventListener('input', function (e) {
     var t = e.target;
     if (t.dataset && t.dataset.strat) {
-      var id = t.dataset.strat, k = t.dataset.k;
+      var id = t.dataset.strat;
       st.sp[id] = st.sp[id] || {};
-      st.sp[id][k] = +t.value;
-      var def = TUNE[id].filter(function (d) { return d.k === k; })[0];
-      var out = t.closest('.tune').querySelector('[data-out="' + k + '"]');
-      if (out) out.textContent = def.fmt(+t.value);
-      save(); updateCard(id);
+      st.sp[id][t.dataset.key] = +t.value;
+      save(); updateCard(id); refreshTune(id);
       return;
     }
     if (t.dataset && t.dataset.tcust) {
@@ -711,6 +720,7 @@
     else if (b.dataset.copyxml) { copy(b, E.qzWorkout(exportPlan(b.dataset.copyxml), { incline: st.incline, zones: zm() }).xml, 'Copy XML'); }
     else if (b.dataset.tview) { st.tview = b.dataset.tview; render(); }
     else if (b.dataset.view) { st.view[b.dataset.card] = b.dataset.view; save(); updateCard(b.dataset.card); }
+    else if (b.dataset.ustrat) { setUnit(b.dataset.ustrat, b.dataset.unit); ui.tuneOpen[b.dataset.ustrat] = true; save(); render(); }
     else if (b.dataset.resetstrat) { delete st.sp[b.dataset.resetstrat]; ui.tuneOpen[b.dataset.resetstrat] = true; render(); }
     else if (b.id === 'useMp') { st.mp = Math.round(+b.dataset.mp); setMpFields(); render(); }
     else if (b.id === 'zoreset') { st.zoneOff = Object.assign({}, E.ZONE_DEFAULTS); setZoneFields(); render(); }
